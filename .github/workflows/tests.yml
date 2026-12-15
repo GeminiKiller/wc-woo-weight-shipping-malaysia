@@ -13,7 +13,16 @@ jobs:
         php: [ '7.4', '8.0', '8.1', '8.2', '8.3', '8.4' ]
     name: PHP ${{ matrix.php }}
     steps:
-      - uses: actions/checkout@v4
+      # This repository uses SHA-256 object IDs, which actions/checkout does not support yet.
+      - name: Check out code
+        env:
+          TOKEN: ${{ github.token }}
+        run: |
+          git init --object-format=sha256 -q .
+          git remote add origin "https://x-access-token:${TOKEN}@github.com/${GITHUB_REPOSITORY}.git"
+          git fetch -q --depth 1 origin "$GITHUB_REF"
+          git checkout -q FETCH_HEAD
+          git log -1 --format='%H %s'
       - uses: shivammathur/setup-php@v2
         with:
           php-version: ${{ matrix.php }}

@@ -1,0 +1,9 @@
+.wcws-table { max-width: 520px; }
+.wcws-table td { padding: 4px 6px; vertical-align: middle; }
+.wcws-table input[type="text"] { width: 110px; }
+.wcws-table select { max-width: 260px; }
+.wcws-table .wcws-remove { color: #b32d2e; font-size: 20px; line-height: 1; text-decoration: none; }
+.wcws-unit { color: #646970; margin-left: 4px; }
+.wcws-preset-msg { display: inline-block; margin-left: 8px; color: #00a32a; }
+.wcws-hidden { display: none !important; }
+.wcws-repeater > p { margin: 8px 0 18px; }

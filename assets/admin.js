@@ -45,6 +45,34 @@
 			'</tr>';
 	}
 
+	function surchargeRow( row ) {
+		row = row || {};
+		var target = row.target || '';
+		var type = row.type || 'order';
+		var targets = $.map( wcwsAdmin.surchargeTargets, function ( group ) {
+			return '<optgroup label="' + esc( group.label ) + '">' + $.map( group.options, function ( o ) {
+				return '<option value="' + esc( o.value ) + '"' + ( o.value === target ? ' selected' : '' ) + '>' + esc( o.label ) + '</option>';
+			} ).join( '' ) + '</optgroup>';
+		} ).join( '' );
+		var types = $.map( wcwsAdmin.surchargeTypes, function ( t ) {
+			return '<option value="' + esc( t.value ) + '"' + ( t.value === type ? ' selected' : '' ) + '>' + esc( t.label ) + '</option>';
+		} ).join( '' );
+
+		return '<tr>' +
+			'<td><select class="wcws-f-target">' + targets + '</select></td>' +
+			'<td><select class="wcws-f-stype">' + types + '</select></td>' +
+			'<td><input type="text" class="wcws-f-amount" placeholder="0.00" value="' + esc( row.amount ) + '"' + ( type === 'hide' ? ' disabled' : '' ) + '></td>' +
+			'<td><button type="button" class="button-link wcws-remove" aria-label="' + esc( wcwsAdmin.i18n.remove ) + '">&times;</button></td>' +
+			'</tr>';
+	}
+
+	function newRow( kind ) {
+		if ( kind === 'rate_table' ) {
+			return rateRow();
+		}
+		return kind === 'surcharges' ? surchargeRow() : conditionRow();
+	}
+
 	/* ---------------------------------------------------------------- sync */
 
 	function sync( $repeater ) {
@@ -57,6 +85,12 @@
 				var max = $.trim( $tr.find( '.wcws-f-max' ).val() );
 				if ( max !== '' ) {
 					rows.push( { max: max, price: $.trim( $tr.find( '.wcws-f-price' ).val() ) } );
+				}
+			} else if ( kind === 'surcharges' ) {
+				var type = $tr.find( '.wcws-f-stype' ).val();
+				var amount = $.trim( $tr.find( '.wcws-f-amount' ).val() );
+				if ( type === 'hide' || amount !== '' ) {
+					rows.push( { target: $tr.find( '.wcws-f-target' ).val(), type: type, amount: type === 'hide' ? '' : amount } );
 				}
 			} else {
 				var value = $.trim( $tr.find( '.wcws-f-value' ).val() );
@@ -140,7 +174,7 @@
 		.on( 'click', '.wcws-repeater .wcws-add', function ( e ) {
 			e.preventDefault();
 			var $rep = $( this ).closest( '.wcws-repeater' );
-			$rep.find( 'tbody' ).append( $rep.data( 'kind' ) === 'rate_table' ? rateRow() : conditionRow() );
+			$rep.find( 'tbody' ).append( newRow( $rep.data( 'kind' ) ) );
 			$rep.find( 'tbody tr:last input:first' ).trigger( 'focus' );
 			sync( $rep );
 		} )
@@ -154,6 +188,10 @@
 			var $tr = $( this ).closest( 'tr' );
 			if ( $( this ).hasClass( 'wcws-f-type' ) ) {
 				$tr.find( '.wcws-unit' ).text( $( this ).find( ':selected' ).data( 'unit' ) || '' );
+			}
+			if ( $( this ).hasClass( 'wcws-f-stype' ) ) {
+				var hide = $( this ).val() === 'hide';
+				$tr.find( '.wcws-f-amount' ).prop( 'disabled', hide ).val( hide ? '' : $tr.find( '.wcws-f-amount' ).val() );
 			}
 			sync( $( this ).closest( '.wcws-repeater' ) );
 		} )

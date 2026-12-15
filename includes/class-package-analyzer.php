@@ -43,6 +43,7 @@ class WCWS_Package_Analyzer {
 		$weight   = 0.0;
 		$amount   = 0.0;
 		$quantity = 0;
+		$items    = array();
 
 		$contents = isset( $package['contents'] ) ? (array) $package['contents'] : array();
 
@@ -76,6 +77,14 @@ class WCWS_Package_Analyzer {
 
 			$weight += $item_weight * $qty;
 
+			// Per-line summary for shipping class / category rules.
+			$items[] = array(
+				'class'  => (int) $product->get_shipping_class_id(),
+				'cats'   => self::category_ids( $product ),
+				'qty'    => $qty,
+				'weight' => $item_weight * $qty,
+			);
+
 			// ---- Amount / quantity for free shipping --------------------------
 			if ( self::is_excluded( $product, $exclude_categories, $exclude_classes ) ) {
 				continue;
@@ -97,6 +106,7 @@ class WCWS_Package_Analyzer {
 			'weight'   => round( $weight, 4 ),
 			'amount'   => round( $amount, wc_get_price_decimals() ),
 			'quantity' => $quantity,
+			'items'    => $items,
 			'package'  => $package,
 		);
 
@@ -120,12 +130,21 @@ class WCWS_Package_Analyzer {
 			return true;
 		}
 		if ( $categories ) {
-			$id       = $product->get_parent_id() ? $product->get_parent_id() : $product->get_id();
-			$term_ids = array_map( 'absint', wc_get_product_term_ids( $id, 'product_cat' ) );
-			if ( array_intersect( $term_ids, $categories ) ) {
+			if ( array_intersect( self::category_ids( $product ), $categories ) ) {
 				return true;
 			}
 		}
 		return false;
+	}
+
+	/**
+	 * Product category ids (variations use their parent's categories).
+	 *
+	 * @param WC_Product $product Product.
+	 * @return int[]
+	 */
+	protected static function category_ids( $product ) {
+		$id = $product->get_parent_id() ? $product->get_parent_id() : $product->get_id();
+		return array_map( 'absint', wc_get_product_term_ids( $id, 'product_cat' ) );
 	}
 }

@@ -7,3 +7,6 @@
 .wcws-preset-msg { display: inline-block; margin-left: 8px; color: #00a32a; }
 .wcws-hidden { display: none !important; }
 .wcws-repeater > p { margin: 8px 0 18px; }
+.wcws-repeater[data-kind="surcharges"] .wcws-table { max-width: 640px; }
+.wcws-repeater[data-kind="surcharges"] .wcws-f-amount { width: 80px; }
+.wcws-field > p.description { margin-bottom: 18px; }

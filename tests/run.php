@@ -13,6 +13,7 @@ require __DIR__ . '/../includes/conditions/class-condition-min-amount.php';
 require __DIR__ . '/../includes/conditions/class-condition-min-quantity.php';
 require __DIR__ . '/../includes/conditions/class-condition-max-weight.php';
 require __DIR__ . '/../includes/class-free-shipping-rules.php';
+require __DIR__ . '/../includes/class-surcharges.php';
 require __DIR__ . '/../includes/presets/interface-preset.php';
 require __DIR__ . '/../includes/presets/class-preset-jnt.php';
 require __DIR__ . '/../includes/class-registry.php';
@@ -86,6 +87,37 @@ eq( 'all + weight met', true, $engine->qualifies( $wrows, 'all', $ctx( 160, 1, 4
 eq( 'all + too heavy', false, $engine->qualifies( $wrows, 'all', $ctx( 160, 1, 6 ) ) );
 eq( 'all + too heavy: no hint', array(), $engine->remaining( $wrows, 'all', $ctx( 100, 1, 6 ) ) );
 eq( 'all + light: amount hint', array( 'min_amount' => 50.0 ), $engine->remaining( $wrows, 'all', $ctx( 100, 1, 4 ) ) );
+
+// ---- Shipping class / category rules ---------------------------------------
+$SC    = 'WCWS_Surcharges';
+$items = array(
+	array( 'class' => 5, 'cats' => array( 20 ), 'qty' => 2, 'weight' => 3.0 ),  // 2 bulky items, 1.5 kg each.
+	array( 'class' => 0, 'cats' => array( 21, 22 ), 'qty' => 1, 'weight' => 0.4 ),
+);
+eq( 'sc none', array( 'cost' => 0.0, 'hide' => false ), $SC::calculate( array(), $items ) );
+eq( 'sc per order', 5.0, $SC::calculate( array( array( 'target' => 'class:5', 'type' => 'order', 'amount' => '5' ) ), $items )['cost'] );
+eq( 'sc per item', 10.0, $SC::calculate( array( array( 'target' => 'class:5', 'type' => 'item', 'amount' => '5' ) ), $items )['cost'] );
+eq( 'sc per kg', 7.5, $SC::calculate( array( array( 'target' => 'class:5', 'type' => 'kg', 'amount' => '2.5' ) ), $items )['cost'] );
+eq( 'sc per kg rounds up', 2.0, $SC::calculate( array( array( 'target' => 'cat:22', 'type' => 'kg', 'amount' => '2' ) ), $items )['cost'] );
+eq( 'sc no-class target', 3.0, $SC::calculate( array( array( 'target' => 'class:0', 'type' => 'order', 'amount' => '3' ) ), $items )['cost'] );
+eq( 'sc category', 4.0, $SC::calculate( array( array( 'target' => 'cat:21', 'type' => 'item', 'amount' => '4' ) ), $items )['cost'] );
+eq( 'sc no match', 0.0, $SC::calculate( array( array( 'target' => 'class:9', 'type' => 'order', 'amount' => '5' ) ), $items )['cost'] );
+eq( 'sc rules add up', 13.0, $SC::calculate( array(
+	array( 'target' => 'class:5', 'type' => 'item', 'amount' => '5' ),
+	array( 'target' => 'cat:21', 'type' => 'order', 'amount' => '3' ),
+), $items )['cost'] );
+eq( 'sc hide', array( 'cost' => 0.0, 'hide' => true ), $SC::calculate( array(
+	array( 'target' => 'class:5', 'type' => 'item', 'amount' => '5' ),
+	array( 'target' => 'cat:20', 'type' => 'hide', 'amount' => '' ),
+), $items ) );
+eq( 'sc hide no match', false, $SC::calculate( array( array( 'target' => 'cat:99', 'type' => 'hide' ) ), $items )['hide'] );
+eq( 'sc normalize drops junk', array( array( 'target' => 'cat:3', 'type' => 'hide', 'amount' => 0.0 ) ), $SC::normalize( array(
+	array( 'target' => 'evil:1', 'type' => 'order', 'amount' => 5 ),
+	array( 'target' => 'class:1', 'type' => 'bogus', 'amount' => 5 ),
+	array( 'target' => 'class:1', 'type' => 'order', 'amount' => '' ),
+	array( 'target' => 'cat:3', 'type' => 'hide', 'amount' => '9' ),
+	'nope',
+) ) );
 
 // ---- Presets ---------------------------------------------------------------
 $presets = WCWS_Registry::presets();

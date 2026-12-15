@@ -18,7 +18,7 @@ class WCWS_Condition_Min_Amount implements WCWS_Condition {
 	}
 
 	public function get_unit() {
-		return function_exists( 'get_woocommerce_currency_symbol' ) ? html_entity_decode( get_woocommerce_currency_symbol() ) : '$';
+		return function_exists( 'get_woocommerce_currency_symbol' ) ? html_entity_decode( get_woocommerce_currency_symbol(), ENT_QUOTES, 'UTF-8' ) : '$';
 	}
 
 	public function is_met( array $context, $value ) {

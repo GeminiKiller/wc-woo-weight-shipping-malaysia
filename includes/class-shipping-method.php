@@ -42,7 +42,7 @@ class WCWS_Shipping_Method extends WC_Shipping_Method {
 	 * @return array
 	 */
 	protected function build_form_fields() {
-		$currency = html_entity_decode( get_woocommerce_currency_symbol() );
+		$currency = html_entity_decode( get_woocommerce_currency_symbol(), ENT_QUOTES, 'UTF-8' );
 
 		$categories = array();
 		foreach ( get_terms( array( 'taxonomy' => 'product_cat', 'hide_empty' => false ) ) as $term ) {
@@ -191,6 +191,25 @@ class WCWS_Shipping_Method extends WC_Shipping_Method {
 				'type'        => 'text',
 				'class'       => 'wc_input_decimal',
 				'default'     => '0',
+			),
+
+			// ---------------------------------------------------------------- Class / category rules.
+			'surcharge_title'         => array(
+				'title'       => __( 'Shipping class & category rules', 'wc-weight-shipping' ),
+				'type'        => 'title',
+				'description' => __( 'Add extra charges for bulky or fragile products, or hide this method for products it cannot carry.', 'wc-weight-shipping' ),
+			),
+			'surcharges'              => array(
+				'title'       => __( 'Rules', 'wc-weight-shipping' ),
+				'type'        => 'wcws_surcharges',
+				'default'     => array(),
+				'description' => __( 'Per order: charged once if any matching product is in the cart. Per item: times the quantity. Per kg: per started kg of matching products. A product matching several rules gets every charge.', 'wc-weight-shipping' ),
+			),
+			'surcharges_when_free'    => array(
+				'title'   => __( 'When shipping is free', 'wc-weight-shipping' ),
+				'type'    => 'checkbox',
+				'label'   => __( 'Still charge these extras when free shipping applies', 'wc-weight-shipping' ),
+				'default' => 'no',
 			),
 
 			// ---------------------------------------------------------------- Free shipping.
@@ -350,7 +369,7 @@ class WCWS_Shipping_Method extends WC_Shipping_Method {
 	public function generate_wcws_rate_table_html( $key, $data ) {
 		$field_key = $this->get_field_key( $key );
 		$rows      = WCWS_Rate_Calculator::normalize_table( $this->get_option( $key, array() ) );
-		$currency  = html_entity_decode( get_woocommerce_currency_symbol() );
+		$currency  = html_entity_decode( get_woocommerce_currency_symbol(), ENT_QUOTES, 'UTF-8' );
 		ob_start();
 		?>
 		<div class="wcws-repeater" data-kind="rate_table">
@@ -417,6 +436,113 @@ class WCWS_Shipping_Method extends WC_Shipping_Method {
 		</div>
 		<?php
 		return $this->wrap_row( $key, $data, ob_get_clean() );
+	}
+
+	/**
+	 * Targets for shipping class / category rules, grouped for a <select>.
+	 *
+	 * @return array [ group label => [ target => label ] ]
+	 */
+	public static function surcharge_targets() {
+		$classes = array( 'class:0' => __( 'No shipping class', 'wc-weight-shipping' ) );
+		foreach ( WC()->shipping()->get_shipping_classes() as $class ) {
+			$classes[ 'class:' . $class->term_id ] = $class->name;
+		}
+
+		$cats  = array();
+		$terms = get_terms(
+			array(
+				'taxonomy'   => 'product_cat',
+				'hide_empty' => false,
+			)
+		);
+		if ( ! is_wp_error( $terms ) ) {
+			foreach ( $terms as $term ) {
+				$cats[ 'cat:' . $term->term_id ] = $term->name;
+			}
+		}
+
+		return array(
+			__( 'Shipping class', 'wc-weight-shipping' ) => $classes,
+			__( 'Category', 'wc-weight-shipping' )       => $cats,
+		);
+	}
+
+	/**
+	 * Labels for surcharge rule types.
+	 *
+	 * @return array
+	 */
+	public static function surcharge_type_labels() {
+		$currency = html_entity_decode( get_woocommerce_currency_symbol(), ENT_QUOTES, 'UTF-8' );
+		return array(
+			/* translators: %s currency symbol */
+			WCWS_Surcharges::TYPE_ORDER => sprintf( __( 'Add %s per order', 'wc-weight-shipping' ), $currency ),
+			/* translators: %s currency symbol */
+			WCWS_Surcharges::TYPE_ITEM  => sprintf( __( 'Add %s per item', 'wc-weight-shipping' ), $currency ),
+			/* translators: %s currency symbol */
+			WCWS_Surcharges::TYPE_KG    => sprintf( __( 'Add %s per kg', 'wc-weight-shipping' ), $currency ),
+			WCWS_Surcharges::TYPE_HIDE  => __( 'Hide this method', 'wc-weight-shipping' ),
+		);
+	}
+
+	/**
+	 * Shipping class / category rules.
+	 *
+	 * @param string $key  Field key.
+	 * @param array  $data Field data.
+	 * @return string
+	 */
+	public function generate_wcws_surcharges_html( $key, $data ) {
+		$field_key = $this->get_field_key( $key );
+		$rows      = WCWS_Surcharges::normalize( $this->get_option( $key, array() ) );
+		$targets   = self::surcharge_targets();
+		$types     = self::surcharge_type_labels();
+		ob_start();
+		?>
+		<div class="wcws-repeater" data-kind="surcharges">
+			<input type="hidden" class="wcws-json" name="<?php echo esc_attr( $field_key ); ?>" id="<?php echo esc_attr( $field_key ); ?>" value="<?php echo esc_attr( wp_json_encode( $rows ) ); ?>" />
+			<table class="widefat wcws-table">
+				<tbody>
+					<?php foreach ( $rows as $row ) : ?>
+						<tr>
+							<td>
+								<select class="wcws-f-target">
+									<?php foreach ( $targets as $group => $options ) : ?>
+										<optgroup label="<?php echo esc_attr( $group ); ?>">
+											<?php foreach ( $options as $value => $label ) : ?>
+												<option value="<?php echo esc_attr( $value ); ?>" <?php selected( $row['target'], $value ); ?>><?php echo esc_html( $label ); ?></option>
+											<?php endforeach; ?>
+										</optgroup>
+									<?php endforeach; ?>
+								</select>
+							</td>
+							<td>
+								<select class="wcws-f-stype">
+									<?php foreach ( $types as $value => $label ) : ?>
+										<option value="<?php echo esc_attr( $value ); ?>" <?php selected( $row['type'], $value ); ?>><?php echo esc_html( $label ); ?></option>
+									<?php endforeach; ?>
+								</select>
+							</td>
+							<td><input type="text" class="wcws-f-amount" value="<?php echo esc_attr( WCWS_Surcharges::TYPE_HIDE === $row['type'] ? '' : $row['amount'] ); ?>" placeholder="0.00" <?php disabled( WCWS_Surcharges::TYPE_HIDE, $row['type'] ); ?> /></td>
+							<td><button type="button" class="button-link wcws-remove" aria-label="<?php esc_attr_e( 'Remove rule', 'wc-weight-shipping' ); ?>">&times;</button></td>
+						</tr>
+					<?php endforeach; ?>
+				</tbody>
+			</table>
+			<p><button type="button" class="button wcws-add"><?php esc_html_e( '+ Add rule', 'wc-weight-shipping' ); ?></button></p>
+		</div>
+		<?php
+		return $this->wrap_row( $key, $data, ob_get_clean() );
+	}
+
+	/**
+	 * @param string $key   Key.
+	 * @param mixed  $value Posted JSON.
+	 * @return array
+	 */
+	public function validate_wcws_surcharges_field( $key, $value ) {
+		return WCWS_Surcharges::normalize( self::decode_json( $value ) );
 	}
 
 	/**
@@ -551,13 +677,28 @@ class WCWS_Shipping_Method extends WC_Shipping_Method {
 			return array();
 		}
 		$context = $this->get_context( $package );
-		if ( null === WCWS_Rate_Calculator::calculate( $context['weight'], $this->get_calculator_config() ) || $this->is_free( $package, $context ) ) {
+		if ( null === WCWS_Rate_Calculator::calculate( $context['weight'], $this->get_calculator_config() )
+			|| $this->get_surcharge( $context )['hide']
+			|| $this->is_free( $package, $context ) ) {
 			return array();
 		}
 		return WCWS_Registry::rules_engine()->remaining(
 			$this->get_option( 'free_conditions', array() ),
 			$this->get_option( 'free_logic', WCWS_Free_Shipping_Rules::LOGIC_ANY ),
 			$context
+		);
+	}
+
+	/**
+	 * Shipping class / category rules for a context.
+	 *
+	 * @param array $context Context from get_context().
+	 * @return array { cost: float, hide: bool }
+	 */
+	public function get_surcharge( $context ) {
+		return WCWS_Surcharges::calculate(
+			$this->get_option( 'surcharges', array() ),
+			isset( $context['items'] ) ? $context['items'] : array()
 		);
 	}
 
@@ -574,13 +715,21 @@ class WCWS_Shipping_Method extends WC_Shipping_Method {
 			return; // Too heavy / no matching range: don't offer.
 		}
 
+		$surcharge = $this->get_surcharge( $context );
+		if ( $surcharge['hide'] ) {
+			return; // A shipping class / category rule hides this method.
+		}
+		$cost += $surcharge['cost'];
+
 		// WooCommerce stores "J&T" as "J&amp;T"; keep labels plain so emails/order items read correctly.
 		$title = str_replace( '&amp;', '&', $this->get_title() );
 		$label = $title;
 
 		if ( $this->is_free( $package, $context ) ) {
-			$cost  = 0;
-			$label = str_replace( array( '{title}', '&amp;' ), array( $title, '&' ), $this->get_option( 'free_label', '{title} (Free)' ) );
+			$cost = 'yes' === $this->get_option( 'surcharges_when_free', 'no' ) ? $surcharge['cost'] : 0;
+			if ( $cost <= 0 ) {
+				$label = str_replace( array( '{title}', '&amp;' ), array( $title, '&' ), $this->get_option( 'free_label', '{title} (Free)' ) );
+			}
 		}
 
 		$cost = apply_filters( 'wcws_shipping_cost', $cost, $context, $this, $package );

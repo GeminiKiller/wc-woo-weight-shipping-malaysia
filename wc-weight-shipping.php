@@ -2,12 +2,12 @@
 /**
  * Plugin Name:       Weight Based Shipping for WooCommerce
  * Description:       Weight-based shipping rates (first kg + additional kg, or weight tables) with courier presets (J&T Express) and flexible free-shipping rules by order amount or quantity.
- * Version:           1.0.1
- * Requires at least: 6.0
+ * Version:           1.1.0
+ * Requires at least: 6.4
  * Requires PHP:      7.4
  * Requires Plugins:  woocommerce
- * WC requires at least: 7.0
- * WC tested up to:   10.4
+ * WC requires at least: 8.0
+ * WC tested up to:   11.3
  * Text Domain:       wc-weight-shipping
  * Domain Path:       /languages
  * License:           MIT
@@ -18,7 +18,7 @@
 
 defined( 'ABSPATH' ) || exit;
 
-define( 'WCWS_VERSION', '1.0.1' );
+define( 'WCWS_VERSION', '1.1.0' );
 define( 'WCWS_FILE', __FILE__ );
 define( 'WCWS_DIR', plugin_dir_path( __FILE__ ) );
 define( 'WCWS_URL', plugin_dir_url( __FILE__ ) );
@@ -31,6 +31,7 @@ require_once WCWS_DIR . 'includes/conditions/class-condition-min-amount.php';
 require_once WCWS_DIR . 'includes/conditions/class-condition-min-quantity.php';
 require_once WCWS_DIR . 'includes/conditions/class-condition-max-weight.php';
 require_once WCWS_DIR . 'includes/class-free-shipping-rules.php';
+require_once WCWS_DIR . 'includes/class-surcharges.php';
 require_once WCWS_DIR . 'includes/presets/interface-preset.php';
 require_once WCWS_DIR . 'includes/presets/class-preset-jnt.php';
 require_once WCWS_DIR . 'includes/class-registry.php';
@@ -70,6 +71,7 @@ add_action(
 		require_once WCWS_DIR . 'includes/class-shipping-method.php';
 		require_once WCWS_DIR . 'includes/class-cart-notice.php';
 		require_once WCWS_DIR . 'includes/class-admin.php';
+		require_once WCWS_DIR . 'includes/class-zone-setup.php';
 
 		add_filter(
 			'woocommerce_shipping_methods',
@@ -81,5 +83,6 @@ add_action(
 
 		WCWS_Cart_Notice::init();
 		WCWS_Admin::init();
+		WCWS_Zone_Setup::init();
 	}
 );

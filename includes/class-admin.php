@@ -49,6 +49,8 @@ class WCWS_Admin {
 				'prefix'     => 'woocommerce_' . WCWS_METHOD_ID . '_',
 				'presets'    => $presets,
 				'conditions' => $conditions,
+				'surchargeTargets' => self::surcharge_targets_js(),
+				'surchargeTypes'   => self::pairs( WCWS_Shipping_Method::surcharge_type_labels() ),
 				'i18n'       => array(
 					'choosePreset' => __( 'Please choose a preset first.', 'wc-weight-shipping' ),
 					'confirm'      => __( 'Replace the current rates with this preset?', 'wc-weight-shipping' ),
@@ -60,13 +62,47 @@ class WCWS_Admin {
 	}
 
 	/**
+	 * Surcharge targets in a JS-friendly, order-preserving shape.
+	 *
+	 * @return array
+	 */
+	protected static function surcharge_targets_js() {
+		$out = array();
+		foreach ( WCWS_Shipping_Method::surcharge_targets() as $label => $options ) {
+			$out[] = array(
+				'label'   => $label,
+				'options' => self::pairs( $options ),
+			);
+		}
+		return $out;
+	}
+
+	/**
+	 * [ value => label ] to [ [ value, label ], ... ] (keeps order in JS).
+	 *
+	 * @param array $map Map.
+	 * @return array
+	 */
+	protected static function pairs( array $map ) {
+		$out = array();
+		foreach ( $map as $value => $label ) {
+			$out[] = array(
+				'value' => (string) $value,
+				'label' => $label,
+			);
+		}
+		return $out;
+	}
+
+	/**
 	 * @param array $links Links.
 	 * @return array
 	 */
 	public static function action_links( $links ) {
 		array_unshift(
 			$links,
-			'<a href="' . esc_url( admin_url( 'admin.php?page=wc-settings&tab=shipping' ) ) . '">' . esc_html__( 'Shipping zones', 'wc-weight-shipping' ) . '</a>'
+			'<a href="' . esc_url( admin_url( 'admin.php?page=wc-settings&tab=shipping' ) ) . '">' . esc_html__( 'Shipping zones', 'wc-weight-shipping' ) . '</a>',
+			'<a href="' . esc_url( WCWS_Zone_Setup::shipping_url( array( 'wcws_setup' => 1 ) ) ) . '">' . esc_html__( 'Malaysia zone setup', 'wc-weight-shipping' ) . '</a>'
 		);
 		return $links;
 	}
